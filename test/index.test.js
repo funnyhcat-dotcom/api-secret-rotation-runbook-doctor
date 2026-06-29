@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { auditSecretRotationRunbookDocs, formatReport, parseArgs } from '../src/index.js';
+const good=readFileSync(new URL('../examples/good.md',import.meta.url),'utf8');
+const bad=readFileSync(new URL('../examples/bad.md',import.meta.url),'utf8');
+test('good secret rotation runbook docs score highly',()=>{const r=auditSecretRotationRunbookDocs(good,{minScore:90});assert.equal(r.passed,true);assert.ok(r.score>=95)});
+test('bad docs fail with recommendations',()=>{const r=auditSecretRotationRunbookDocs(bad,{minScore:80});assert.equal(r.passed,false);assert.ok(r.score<30);assert.ok(r.recommendations.some(x=>x.includes('prechecks for dependencies')))});
+test('warnings catch risky rotation docs',()=>{const r=auditSecretRotationRunbookDocs('production secret rotation compromise leak incident rotate',{minScore:1});assert.ok(r.warnings.length>=3)});
+test('formats readable report',()=>{assert.match(formatReport(auditSecretRotationRunbookDocs(bad)),/api-secret-rotation-runbook-doctor score/)});
+test('parses args',()=>{assert.deepEqual(parseArgs(['docs.md','--min-score','90','--json']),{file:'docs.md',minScore:90,json:true,help:false,expectFail:false})});
